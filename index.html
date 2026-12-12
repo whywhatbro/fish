@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Neon ASCII Virtual Fish Tank</title>
+    <style>
+        :root {
+            --bg-color: #05070e;
+            --neon-cyan: #00f3ff;
+            --neon-pink: #ff007f;
+            --neon-green: #00ff66;
+            --neon-yellow: #ffee00;
+            --neon-purple: #b537f2;
+            --neon-orange: #ff7700;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: #e2e8f0;
+            font-family: 'Courier New', Courier, monospace;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            padding: 10px;
+        }
+
+        .device-casing {
+            background: linear-gradient(145deg, #111827, #090d16);
+            border: 3px solid #2d3748;
+            border-radius: 24px;
+            padding: 16px;
+            box-shadow: 0 0 30px rgba(0, 243, 255, 0.15), inset 0 0 15px rgba(0, 0, 0, 0.8);
+            width: 100%;
+            max-width: 700px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.8);
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 8px 14px;
+            font-size: 0.9rem;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .stat-group {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .stat {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: bold;
+        }
+
+        .coin-text { color: var(--neon-yellow); text-shadow: 0 0 8px rgba(255, 238, 0, 0.5); }
+        .food-text { color: var(--neon-green); text-shadow: 0 0 8px rgba(0, 255, 102, 0.5); }
+        .fish-count { color: var(--neon-cyan); }
+
+        .tank-wrapper {
+            position: relative;
+            width: 100%;
+            height: 420px;
+            border-radius: 16px;
+            overflow: hidden;
+            border: 2px solid #1e3a8a;
+            box-shadow: inset 0 0 40px rgba(0, 150, 255, 0.15);
+            background: radial-gradient(circle at 50% 0%, #0c1e38 0%, #040812 100%);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        canvas.feeding-mode {
+            cursor: crosshair;
+        }
+
+        .controls {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        button {
+            background: #1e293b;
+            color: #f8fafc;
+            border: 1px solid #475569;
+            border-radius: 10px;
+            padding: 10px 6px;
+            font-family: inherit;
+            font-size: 0.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+        }
+
+        button:hover {
+            background: #334155;
+            border-color: var(--neon-cyan);
+        }
+
+        button:active {
+            transform: scale(0.96);
+        }
+
+        button.active-tool {
+            background: rgba(0, 255, 102, 0.15);
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+            box-shadow: 0 0 12px rgba(0, 255, 102, 0.3);
+        }
+
+        .btn-sub {
+            font-size: 0.7rem;
+            opacity: 0.8;
+            font-weight: normal;
+        }
+
+        #toast {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.92);
+            border: 1px solid var(--neon-cyan);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+            text-align: center;
+            box-shadow: 0 0 15px rgba(0, 243, 255, 0.4);
+            z-index: 10;
+            white-space: nowrap;
+        }
+
+        #toast.show {
+            opacity: 1;
+        }
+
+        @media (max-width: 500px) {
+            .controls {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .tank-wrapper {
+                height: 360px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="device-casing">
+    <div class="top-bar">
+        <div class="stat-group">
+            <div class="stat coin-text">🪙 <span id="ui-coins">50</span></div>
+            <div class="stat food-text">🍤 Mồi: <span id="ui-food">15</span></div>
+        </div>
+        <div class="stat-group">
+            <div class="stat fish-count">🐟 <span id="ui-fish-count">0</span>/15</div>
+        </div>
+    </div>
+
+    <div class="tank-wrapper">
+        <div id="toast">Chào mừng trở lại bể cá!</div>
+        <canvas id="tankCanvas"></canvas>
+    </div>
+
+    <div class="controls">
+        <button id="btn-feed-mode" onclick="toggleFeedMode()">
+            <span>🍤 Gói Thức Ăn</span>
+            <span class="btn-sub" id="feed-status">Đang tắt (Chạm cá)</span>
+        </button>
+        <button onclick="buyFood()">
+            <span>🛒 Mua 10 Mồi</span>
+            <span class="btn-sub">Giá: 10 🪙</span>
+        </button>
+        <button onclick="buyFish()">
+            <span>🥚 Mua Cá Con</span>
+            <span class="btn-sub">Giá: 25 🪙</span>
+        </button>
+        <button onclick="sellBiggestFish()">
+            <span>💰 Bán Cá Lớn Nhất</span>
+            <span class="btn-sub" id="sell-price-preview">Chưa có cá lớn</span>
+        </button>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('tankCanvas');
+    const ctx = canvas.getContext('2d');
+    const toastEl = document.getElementById('toast');
+
+    const NEON_COLORS = [
+        { name: 'Cyan', hex: '#00f3ff' },
+        { name: 'Pink', hex: '#ff007f' },
+        { name: 'Green', hex: '#00ff66' },
+        { name: 'Yellow', hex: '#ffee00' },
+        { name: 'Purple', hex: '#c84bff' },
+        { name: 'Orange', hex: '#ff7b00' }
+    ];
+
+    const FISH_STAGES = [
+        { maxExp: 3,  art: "><°>",          scale: 15, baseValue: 15 },
+        { maxExp: 8,  art: ">°))))>",       scale: 17, baseValue: 35 },
+        { maxExp: 16, art: ">(»»)°>",       scale: 19, baseValue: 70 },
+        { maxExp: 28, art: ">=(»»»)°>",     scale: 21, baseValue: 130 },
+        { maxExp: 999,art: "}>==(((º>",     scale: 24, baseValue: 250 }
+    ];
+
+    let gameState = {
+        coins: 50,
+        foodCount: 15,
+        fishes: [],
+        lastSaved: Date.now()
+    };
+
+    let isFeedMode = false;
+    let pellets = [];
+    let bubbles = [];
+    let seaweeds = [];
+    let toastTimer = null;
+
+    function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        canvas.width = Math.max(260, rect.width || 600);
+        canvas.height = Math.max(240, rect.height || 400);
+        initSeaweeds();
+        gameState.fishes.forEach(fish => {
+            fish.x = Math.min(Math.max(45, fish.x), canvas.width - 45);
+            fish.y = Math.min(Math.max(30, fish.y), canvas.height - 30);
+        });
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    function initSeaweeds() {
+        seaweeds = [];
+        const count = Math.floor(canvas.width / 45);
+        for (let i = 0; i < count; i++) {
+            seaweeds.push({
+                x: 20 + i * 45 + (Math.random() * 15 - 7),
+                height: 3 + Math.floor(Math.random() * 4),
+                phase: Math.random() * Math.PI * 2,
+                color: Math.random() > 0.3 ? '#00ff66' : '#00f3ff'
+            });
+        }
+    }
+
+    function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+            toastEl.classList.remove('show');
+        }, 3200);
+    }
+
+    function createFish(exp = 0, forcedColorHex = null) {
+        const colorObj = NEON_COLORS[Math.floor(Math.random() * NEON_COLORS.length)];
+        const safeW = Math.max(120, canvas.width || 600);
+        const safeH = Math.max(140, canvas.height || 400);
+        return {
+            id: Math.random().toString(36).substr(2, 9),
+            x: Math.random() * (safeW - 100) + 50,
+            y: Math.random() * (safeH - 100) + 50,
+            vx: (Math.random() > 0.5 ? 1 : -1) * (0.7 + Math.random() * 0.6),
+            vy: (Math.random() - 0.5) * 0.4,
+            color: forcedColorHex || colorObj.hex,
+            exp: exp,
+            panicTimer: 0,
+            wobbleOffset: Math.random() * 100
+        };
+    }
+
+    function getFishStage(exp) {
+        for (let i = 0; i < FISH_STAGES.length; i++) {
+            if (exp < FISH_STAGES[i].maxExp) {
+                return { stageIndex: i, ...FISH_STAGES[i] };
+            }
+        }
+        return { stageIndex: FISH_STAGES.length - 1, ...FISH_STAGES[FISH_STAGES.length - 1] };
+    }
+
+    function flipAscii(str) {
+        const flipMap = {
+            '>': '<', '<': '>',
+            '(': ')', ')': '(',
+            '[': ']', ']': '[',
+            '{': '}', '}': '{',
+            '»': '«', '«': '»',
+            '/': '\\', '\\': '/'
+        };
+        return str.split('').reverse().map(ch => flipMap[ch] || ch).join('');
+    }
+
+    function spawnBubbles(x, y, count = 3) {
+        for (let i = 0; i < count; i++) {
+            bubbles.push({
+                x: x + (Math.random() * 20 - 10),
+                y: y + (Math.random() * 14 - 7),
+                vy: -(0.8 + Math.random() * 1.4),
+                wobble: Math.random() * Math.PI * 2,
+                char: Math.random() > 0.4 ? 'o' : '°',
+                alpha: 0.9
+            });
+        }
+    }
+
+    function saveGame() {
+        gameState.lastSaved = Date.now();
+        try {
+            localStorage.setItem('neon_ascii_aquarium_v1', JSON.stringify(gameState));
+        } catch (e) {}
+        updateUI();
+    }
+
+    function seedStarterFishes() {
+        gameState.fishes = [
+            createFish(0, '#00f3ff'),
+            createFish(3, '#ff007f'),
+            createFish(6, '#ffee00'),
+            createFish(1, '#00ff66')
+        ];
+    }
+
+    function loadGame() {
+        let loadedOk = false;
+        try {
+            const saved = localStorage.getItem('neon_ascii_aquarium_v1');
+            if (saved) {
+                const parsed = JSON.parse(saved);
+                if (parsed && Array.isArray(parsed.fishes) && parsed.fishes.length > 0) {
+                    gameState.coins = typeof parsed.coins === 'number' ? parsed.coins : 50;
+                    gameState.foodCount = typeof parsed.foodCount === 'number' ? parsed.foodCount : 15;
+                    gameState.fishes = parsed.fishes.map(f => ({
+                        id: f.id || Math.random().toString(36).substr(2, 9),
+                        x: typeof f.x === 'number' ? Math.min(Math.max(45, f.x), canvas.width - 45) : canvas.width * 0.5,
+                        y: typeof f.y === 'number' ? Math.min(Math.max(30, f.y), canvas.height - 30) : canvas.height * 0.5,
+                        vx: typeof f.vx === 'number' && f.vx !== 0 ? f.vx : 0.8,
+                        vy: typeof f.vy === 'number' ? f.vy : 0,
+                        color: f.color || '#00f3ff',
+                        exp: typeof f.exp === 'number' ? f.exp : 0,
+                        panicTimer: 0,
+                        wobbleOffset: Math.random() * 100
+                    }));
+                    loadedOk = true;
+
+                    const now = Date.now();
+                    const offlineSeconds = Math.floor((now - (parsed.lastSaved || now)) / 1000);
+                    if (offlineSeconds > 30) {
+                        const offlineExpGain = Math.min(15, Math.floor(offlineSeconds / 300));
+                        const passiveCoins = Math.min(100, Math.floor(offlineSeconds / 180) * gameState.fishes.length);
+                        if (offlineExpGain > 0 || passiveCoins > 0) {
+                            gameState.fishes.forEach(f => {
+                                f.exp = Math.min(35, f.exp + offlineExpGain);
+                            });
+                            gameState.coins += passiveCoins;
+                            const mins = Math.floor(offlineSeconds / 60);
+                            showToast(`Vắng mặt ${mins}p: Cá lớn thêm & thu được +${passiveCoins} 🪙!`);
+                        }
+                    }
+                }
+            }
+        } catch (e) {
+            console.error("Lỗi đọc dữ liệu lưu:", e);
+        }
+
+        if (!loadedOk || gameState.fishes.length === 0) {
+            seedStarterFishes();
+            saveGame();
+        }
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('ui-coins').textContent = gameState.coins;
+        document.getElementById('ui-food').textContent = gameState.foodCount;
+        document.getElementById('ui-fish-count').textContent = gameState.fishes.length;
+
+        const sellBtnSub = document.getElementById('sell-price-preview');
+        if (gameState.fishes.length <= 1) {
+            sellBtnSub.textContent = "Giữ lại ít nhất 1 cá";
+        } else {
+            let maxFish = gameState.fishes.reduce((prev, curr) => (curr.exp > prev.exp) ? curr : prev);
+            let stage = getFishStage(maxFish.exp);
+            let price = stage.baseValue + maxFish.exp * 3;
+            sellBtnSub.textContent = `Nhận: +${price} 🪙`;
+        }
+    }
+
+    function toggleFeedMode() {
+        isFeedMode = !isFeedMode;
+        const btn = document.getElementById('btn-feed-mode');
+        const status = document.getElementById('feed-status');
+
+        if (isFeedMode) {
+            btn.classList.add('active-tool');
+            canvas.classList.add('feeding-mode');
+            status.textContent = "ĐANG CẦM MỒI (Chạm bể)";
+        } else {
+            btn.classList.remove('active-tool');
+            canvas.classList.remove('feeding-mode');
+            status.textContent = "Đang tắt (Chạm cá)";
+        }
+    }
+
+    function buyFood() {
+        if (gameState.coins >= 10) {
+            gameState.coins -= 10;
+            gameState.foodCount += 10;
+            showToast("Đã mua +10 hạt thức ăn 🍤");
+            saveGame();
+        } else {
+            showToast("Không đủ xu! Hãy bán bớt cá lớn.");
+        }
+    }
+
+    function buyFish() {
+        if (gameState.fishes.length >= 15) {
+            showToast("Bể đã đầy tối đa 15 con cá!");
+            return;
+        }
+        if (gameState.coins >= 25) {
+            gameState.coins -= 25;
+            gameState.fishes.push(createFish(0));
+            spawnBubbles(canvas.width / 2, canvas.height / 2, 8);
+            showToast("Chào mừng thành viên mới! 🐟");
+            saveGame();
+        } else {
+            showToast("Cần 25 🪙 để mua cá mới!");
+        }
+    }
+
+    function sellBiggestFish() {
+        if (gameState.fishes.length <= 1) {
+            showToast("Bạn phải giữ lại ít nhất 1 con cá trong bể!");
+            return;
+        }
+        let maxIndex = 0;
+        for (let i = 1; i < gameState.fishes.length; i++) {
+            if (gameState.fishes[i].exp > gameState.fishes[maxIndex].exp) {
+                maxIndex = i;
+            }
+        }
+        const soldFish = gameState.fishes[maxIndex];
+        const stage = getFishStage(soldFish.exp);
+        const sellPrice = stage.baseValue + soldFish.exp * 3;
+
+        spawnBubbles(soldFish.x, soldFish.y, 10);
+        gameState.fishes.splice(maxIndex, 1);
+        gameState.coins += sellPrice;
+        showToast(`Đã bán cá (${stage.art}) thu về +${sellPrice} 🪙!`);
+        saveGame();
+    }
+
+    function handleCanvasInteract(e) {
+        if (e.cancelable) e.preventDefault();
+        const rect = canvas.getBoundingClientRect();
+        const clientX = (e.touches && e.touches.length > 0) ? e.touches[0].clientX : e.clientX;
+        const clientY = (e.touches && e.touches.length > 0) ? e.touches[0].clientY : e.clientY;
+        const clickX = clientX - rect.left;
+        const clickY = clientY - rect.top;
+
+        if (isFeedMode) {
+            if (gameState.foodCount > 0) {
+                gameState.foodCount--;
+                pellets.push({
+                    x: clickX,
+                    y: clickY,
+                    vy: 0.9 + Math.random() * 0.4
+                });
+                spawnBubbles(clickX, clickY, 2);
+                saveGame();
+            } else {
+                showToast("Hết thức ăn rồi! Bấm 'Mua 10 Mồi' nhé.");
+                toggleFeedMode();
+            }
+        } else {
+            let hitAnyFish = false;
+            gameState.fishes.forEach(fish => {
+                const dx = fish.x - clickX;
+                const dy = fish.y - clickY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < 65) {
+                    hitAnyFish = true;
+                    fish.panicTimer = 50;
+                    const angle = Math.atan2(dy, dx);
+                    fish.vx = Math.cos(angle) * 4.2;
+                    fish.vy = Math.sin(angle) * 3.0;
+                    spawnBubbles(fish.x, fish.y, 5);
+                }
+            });
+
+            if (!hitAnyFish) {
+                spawnBubbles(clickX, clickY, 3);
+            }
+        }
+    }
+
+    canvas.addEventListener('mousedown', handleCanvasInteract);
+    canvas.addEventListener('touchstart', handleCanvasInteract, { passive: false });
+
+    let frameCount = 0;
+    function loop() {
+        frameCount++;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.font = '16px Courier New';
+        ctx.textAlign = 'center';
+        seaweeds.forEach(sw => {
+            ctx.fillStyle = sw.color;
+            ctx.shadowColor = sw.color;
+            ctx.shadowBlur = 8;
+            for (let h = 0; h < sw.height; h++) {
+                const sway = Math.sin(frameCount * 0.04 + sw.phase + h * 0.5) * 4;
+                ctx.fillText(h % 2 === 0 ? '(' : ')', sw.x + sway, canvas.height - 10 - h * 15);
+            }
+        });
+
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#ffee00';
+        ctx.fillStyle = '#ffee00';
+        ctx.font = 'bold 14px Courier New';
+        for (let i = pellets.length - 1; i >= 0; i--) {
+            let p = pellets[i];
+            p.y += p.vy;
+            p.x += Math.sin(frameCount * 0.1 + i) * 0.3;
+            ctx.fillText('•', p.x, p.y);
+
+            if (p.y > canvas.height - 10) {
+                pellets.splice(i, 1);
+            }
+        }
+
+        gameState.fishes.forEach(fish => {
+            const stage = getFishStage(fish.exp);
+
+            if (fish.panicTimer > 0) {
+                fish.panicTimer--;
+                fish.vx *= 0.96;
+                fish.vy *= 0.96;
+            } else {
+                let nearestPellet = null;
+                let minDist = 250;
+                pellets.forEach((p, idx) => {
+                    const d = Math.hypot(p.x - fish.x, p.y - fish.y);
+                    if (d < minDist) {
+                        minDist = d;
+                        nearestPellet = { pellet: p, index: idx };
+                    }
+                });
+
+                if (nearestPellet) {
+                    const angle = Math.atan2(nearestPellet.pellet.y - fish.y, nearestPellet.pellet.x - fish.x);
+                    fish.vx += (Math.cos(angle) * 2.2 - fish.vx) * 0.08;
+                    fish.vy += (Math.sin(angle) * 2.2 - fish.vy) * 0.08;
+
+                    if (minDist < 22) {
+                        pellets.splice(nearestPellet.index, 1);
+                        fish.exp += 1;
+                        spawnBubbles(fish.x, fish.y, 4);
+                        saveGame();
+                    }
+                } else {
+                    const targetSpeed = 0.7 + (stage.stageIndex * 0.1);
+                    const dir = fish.vx >= 0 ? 1 : -1;
+                    fish.vx += (dir * targetSpeed - fish.vx) * 0.03;
+                    fish.vy += (Math.sin(frameCount * 0.03 + fish.wobbleOffset) * 0.3 - fish.vy) * 0.05;
+                }
+            }
+
+            fish.x += fish.vx;
+            fish.y += fish.vy;
+
+            const margin = 45;
+            if (fish.x < margin) {
+                fish.x = margin;
+                fish.vx = Math.abs(fish.vx);
+            } else if (fish.x > canvas.width - margin) {
+                fish.x = canvas.width - margin;
+                fish.vx = -Math.abs(fish.vx);
+            }
+
+            if (fish.y < 30) {
+                fish.y = 30;
+                fish.vy = Math.abs(fish.vy);
+            } else if (fish.y > canvas.height - 30) {
+                fish.y = canvas.height - 30;
+                fish.vy = -Math.abs(fish.vy);
+            }
+
+            if (Math.random() < 0.008) {
+                spawnBubbles(fish.x + (fish.vx > 0 ? 15 : -15), fish.y, 1);
+            }
+
+            ctx.save();
+            ctx.font = `bold ${stage.scale}px 'Courier New', monospace`;
+            ctx.fillStyle = fish.color;
+            ctx.shadowColor = fish.color;
+            ctx.shadowBlur = 14;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            const displayArt = fish.vx >= 0 ? stage.art : flipAscii(stage.art);
+            ctx.fillText(displayArt, fish.x, fish.y);
+            ctx.restore();
+        });
+
+        ctx.shadowBlur = 6;
+        ctx.shadowColor = '#00f3ff';
+        ctx.font = '13px Courier New';
+        for (let i = bubbles.length - 1; i >= 0; i--) {
+            let b = bubbles[i];
+            b.y += b.vy;
+            b.x += Math.sin(frameCount * 0.08 + b.wobble) * 0.5;
+            b.alpha -= 0.006;
+
+            ctx.fillStyle = `rgba(180, 245, 255, ${Math.max(0, b.alpha)})`;
+            ctx.fillText(b.char, b.x, b.y);
+
+            if (b.y < 10 || b.alpha <= 0) {
+                bubbles.splice(i, 1);
+            }
+        }
+
+        ctx.shadowBlur = 0;
+
+        if (frameCount % 600 === 0) {
+            saveGame();
+        }
+
+        requestAnimationFrame(loop);
+    }
+
+    resizeCanvas();
+    loadGame();
+    loop();
+</script>
+
+</body>
+</html>
